@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAutoReplyConfig } from '@/hooks/useAutoReplyConfig'
+import { GoodsConfigPanel } from './GoodsConfigPanel'
 import { PromptSearch } from './PromptSearch'
 import { SyncPromptDialog } from './SyncPromptDialog'
 
@@ -112,6 +113,8 @@ export function AIReplySetting() {
             <APIKeyDialog type="autoReply" />
             <AIModelInfo type="autoReply" />
           </div>
+
+          <GoodsConfigPanel />
         </div>
       )}
     </>

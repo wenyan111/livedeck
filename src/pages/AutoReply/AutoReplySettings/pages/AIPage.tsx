@@ -1,5 +1,6 @@
 import { Separator } from '@/components/ui/separator'
 import { AIReplySetting } from '../components/AIReplySetting'
+import { TTSSetting } from '../components/TTSSetting'
 
 export default function AIPage() {
   return (
@@ -12,6 +13,8 @@ export default function AIPage() {
       </div>
       <Separator />
       <AIReplySetting />
+      <Separator />
+      <TTSSetting />
     </div>
   )
 }

@@ -37,6 +37,8 @@ const ipcRendererApi: ElectronAPI['ipcRenderer'] = {
 
 // --------- Expose some API to the Renderer process ---------
 contextBridge.exposeInMainWorld('ipcRenderer', ipcRendererApi)
+// 渲染层要按平台显示不同的虚拟声卡（BlackHole / VB-CABLE），这里给个只读值
+contextBridge.exposeInMainWorld('platform', process.platform)
 
 // --------- Preload scripts loading ---------
 function domReady(condition: DocumentReadyState[] = ['complete', 'interactive']) {

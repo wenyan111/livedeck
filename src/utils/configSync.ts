@@ -216,8 +216,35 @@ function localIdentityMap(): Map<string, string> {
   return map
 }
 
-/** 收集本机配置，组装成导出用的 payload */
-export async function collectConfig(): Promise<ConfigPayload> {
+/**
+ * 语音播报的输出设备是本机的声卡 id（一长串哈希），带到别的机器必然对不上。
+ * 导出时剔掉，导入方按系统默认输出播放，需要时自己再选一次。
+ * 只改导出副本，本机 localStorage 一个字节都不动。
+ */
+function stripTtsOutputDevice(store: Persisted): Persisted {
+  const state = store.state
+  if (!isPlainObject(state) || !isPlainObject(state.contexts)) return store
+  const contexts: Record<string, unknown> = {}
+  for (const [accountId, ctx] of Object.entries(state.contexts)) {
+    const config = isPlainObject(ctx) ? ctx.config : undefined
+    const comment = isPlainObject(config) ? config.comment : undefined
+    const tts = isPlainObject(comment) ? comment.tts : undefined
+    if (
+      !isPlainObject(ctx) ||
+      !isPlainObject(config) ||
+      !isPlainObject(comment) ||
+      !isPlainObject(tts)
+    ) {
+      contexts[accountId] = ctx
+      continue
+    }
+    const { outputDeviceId: _id, outputDeviceLabel: _label, ...restTts } = tts
+    contexts[accountId] = { ...ctx, config: { ...config, comment: { ...comment, tts: restTts } } }
+  }
+  return { ...store, state: { ...state, contexts } }
+}
+
+/** 收集本机配置，组装成导出用的 payload */ export async function collectConfig(): Promise<ConfigPayload> {
   const contexts = useLiveControlStore.getState().contexts
   const all = useAccounts.getState().accounts
   const accounts: ExportedAccount[] = all
@@ -239,7 +266,7 @@ export async function collectConfig(): Promise<ConfigPayload> {
       dropped.size > 0 && value.state
         ? { ...value, state: dropAccountKeys(value.state, dropped) }
         : value
-    stores[key] = pruned
+    stores[key] = key === 'auto-reply' ? stripTtsOutputDevice(pruned) : pruned
   }
 
   // 直播日报的列配置 / 录入状态存在主进程的 json 里，一起带走

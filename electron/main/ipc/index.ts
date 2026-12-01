@@ -9,7 +9,9 @@ import { setupLiveControlIpcHandlers } from './connection'
 import { setupDataEntryIpcHandlers } from './dataEntry'
 import { setupDouyinDashboardIpcHandlers } from './douyinDashboard'
 import { setupPinCommentIpcHandler } from './pinComment'
+import { setupProductIpcHandlers } from './products'
 import { setupRedPacketIpcHandlers } from './redPacket'
+import { setupTtsIpcHandlers } from './tts'
 import { setupUpdateIpcHandlers } from './update'
 
 setupLiveControlIpcHandlers()
@@ -25,3 +27,5 @@ setupRedPacketIpcHandlers()
 setupDouyinDashboardIpcHandlers()
 setupDataEntryIpcHandlers()
 setupConfigTransferIpcHandlers()
+setupTtsIpcHandlers()
+setupProductIpcHandlers()

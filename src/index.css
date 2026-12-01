@@ -94,6 +94,9 @@
     --accent-foreground: 222.2 47.4% 11.2%;
     --brand: 14 100% 52%;
     --brand-foreground: 0 0% 100%;
+    /* 音量条：中性灰阶，靠深浅对比而非彩色，跟软件整体调性一致 */
+    --volume-track: hsl(0 0% 80%);
+    --volume-fill: hsl(0 0% 42%);
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --success: 142 71% 45%;
@@ -140,6 +143,8 @@
     /* 暖珊瑚品牌色：深色背景上用稍亮的一档 */
     --brand: 14 100% 64%;
     --brand-foreground: 20 90% 8%;
+    --volume-track: hsl(0 0% 28%);
+    --volume-fill: hsl(0 0% 62%);
     --destructive: 0 55% 38%;
     --destructive-foreground: 0 0% 98%;
     --success: 142 64% 48%;
@@ -246,4 +251,30 @@
 
 .rule-scroll::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground));
+}
+
+/* 语音播报音量滑块：仿 macOS 音量条——细轨道 + 白色圆形滑块 */
+.volume-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--volume-fill);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+.volume-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--volume-fill);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+.volume-range::-moz-range-track {
+  background: transparent;
+  border: none;
 }

@@ -1,6 +1,7 @@
 import { useMemoizedFn } from 'ahooks'
 import { useMemo } from 'react'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
+import { formatProductsForPrompt } from 'shared/productInfo'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { mentionPlatforms } from '@/abilities'
@@ -8,6 +9,7 @@ import { AUTO_REPLY } from '@/constants'
 import { EVENTS, eventEmitter } from '@/utils/events'
 import { matchObject } from '@/utils/filter'
 import { mergeWithoutArray } from '@/utils/misc'
+import { speakReply, stopSpeech } from '@/utils/ttsPlayer'
 import { useAccounts } from './useAccounts'
 import type { ChatMessage } from './useAIChat'
 import { type AIProvider, useAIProvider } from './useAIProvider'
@@ -423,6 +425,7 @@ async function sendMessageDirectly(
       mentionTarget,
     )
     writeAutoReplyLog('success', `已回复${who}：${content}`, accountId)
+    speakReply(content, accountId, who)
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
     writeAutoReplyLog('error', `回复${who}发送失败：${reason}`, accountId)
@@ -522,6 +525,7 @@ async function sendMessage(
       // 发送成功也要留痕：主进程那行「成功发送第 1/1 条评论」不带昵称，
       // 出问题时无法回溯这条回复到底是发给谁的。
       writeAutoReplyLog('success', `已回复${who}：${content}`, accountId)
+      speakReply(content, accountId, who)
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)
       // 以前只 toast，不写文件日志，事后完全查不到
@@ -629,6 +633,17 @@ const handleAIReply = async (
 
   const { prompt, autoSend } = config.comment.aiReply
 
+  // 商品资料是**外接**在配置词旁边的：配置词只放回复规则，商品库单独读一份拼进去。
+  // 12-01 用户明确：不要把商品信息写进配置词输入框（那样等于污染用户的规则文本）。
+  // 读失败就当没有，不能因为商品库问题把回复整个卡住。
+  let productsPrompt = ''
+  try {
+    const library = await window.ipcRenderer.invoke(IPC_CHANNELS.products.getLibrary)
+    productsPrompt = formatProductsForPrompt(library)
+  } catch {
+    // 商品库不可用时退回原来的提示词
+  }
+
   // 只回复【当前这条】评论：不把该观众的历史评论/回复一并喂给模型。
   // 背景：历史里常堆着一墙被关键词/AI 过滤掉的闲聊弹幕，模型一旦看到就会试图
   // 「回应所有评论」，把回复写得又长又乱（历史事故见 CHANGELOG v1.7.3）。
@@ -639,7 +654,7 @@ const handleAIReply = async (
   // 旧提示写「请分析所有评论，并根据以下要求生成一个回复」，「分析」+「根据以下要求」
   // 会诱导模型把思考过程/规则复述也写进正文（历史事故：…所以要回答：…）。
   // 现改成「直接针对这条评论写一条回复」，并硬性禁止思考/规则/重复。
-  const systemPrompt = `你是直播间客服。下面是一位观众的评论，JSON 格式：{"nickname": "用户昵称", "content": "评论内容"}。请直接针对这条评论写一条回复。\n\n请按以下要求写这个回复：\n${prompt}\n\n【输出要求】只输出这条回复的正文，除此之外什么都不要写：\n- 不要输出你的思考过程、分析、判断依据或规则说明；\n- 不要以「用户问…」「首先看规则…」「所以要回答：」这类话开头；\n- 只输出一条：不要重复同一句话、不要给多条备选、不要编号或分多段；\n- 不要加引号，也不要加「回复：」之类的前缀。`
+  const systemPrompt = `你是直播间客服。下面是一位观众的评论，JSON 格式：{"nickname": "用户昵称", "content": "评论内容"}。请直接针对这条评论写一条回复。${productsPrompt}\n\n请按以下要求写这个回复：\n${prompt}\n\n【输出要求】只输出这条回复的正文，除此之外什么都不要写：\n- 不要输出你的思考过程、分析、判断依据或规则说明；\n- 不要以「用户问…」「首先看规则…」「所以要回答：」这类话开头；\n- 只输出一条：不要重复同一句话、不要给多条备选、不要编号或分多段；\n- 不要加引号，也不要加「回复：」之类的前缀。`
 
   const messages = [
     { role: 'system', content: systemPrompt }, // id 和 timestamp 对请求不重要
@@ -978,7 +993,10 @@ export function useAutoReply() {
 
     // Actions (绑定到当前账户)
     handleComment,
-    setIsRunning: (running: boolean) => store.setIsRunning(currentAccountId, running),
+    setIsRunning: (running: boolean) => {
+      if (!running) stopSpeech()
+      store.setIsRunning(currentAccountId, running)
+    },
     setIsListening: (listening: ListeningStatus) =>
       store.setIsListening(currentAccountId, listening),
     setHideHost: (value: boolean) => store.setHideHost(currentAccountId, value),

@@ -7,6 +7,9 @@ import type { DataEntrySavedState } from './dataEntryState'
 import { IPC_CHANNELS } from './ipcChannels'
 import type { LedgerSyncConfig } from './ledgerSync'
 import type { LiveReportColumn } from './liveReportColumns'
+import type { ProductInfo, ProductLibrary } from './productInfo'
+import type { VirtualAudioDriverId } from './virtualAudioDrivers'
+import type { VoiceCloneMode } from './voiceClone'
 
 /** 一个板块 = 一个工作表：各平台字段不一样，不能挤在同一张表里（2026-11-06 用户要求） */
 export type LedgerSheetPayload = {
@@ -14,6 +17,86 @@ export type LedgerSheetPayload = {
   name: string
   columns: LiveReportColumn[]
   rows: Record<string, string>[]
+}
+
+/** TTS 合成参数。engine=volc 走豆包 3.0（需 apiKey），否则走 Edge 免费端点 */
+export interface TtsSpeakOptions {
+  text: string
+  engine?: 'edge' | 'volc'
+  apiKey?: string
+  volcVoice?: string
+  emotion?: string
+  voice?: string
+  rate?: string
+  volume?: string
+  pitch?: string
+}
+
+/** 虚拟声卡安装包的下载进度 */
+export interface VirtualAudioDriverProgress {
+  id: VirtualAudioDriverId
+  /** 已下载字节 */
+  transferred: number
+  /** 总字节；服务器没给 Content-Length 时用目录里的官方体积兜底，仍未知则为 0 */
+  total: number
+  /** 0~100，total 未知时为 0 */
+  percent: number
+  /** 字节/秒，用于显示速度 */
+  bytesPerSecond: number
+}
+
+export interface VirtualAudioDriverResult {
+  id: VirtualAudioDriverId
+  ok: boolean
+  /** 落地路径（成功时） */
+  path?: string
+  /** 之前已经下过、直接复用的 */
+  reused?: boolean
+  /** 安装包是否已自动打开（macOS 的 pkg 会自动弹安装器；Windows 的 zip 只定位文件） */
+  launched?: boolean
+  error?: string
+}
+
+/** 声音复刻训练/查询的返回结果（错误也走返回值，不抛异常，方便界面直接显示） */
+export interface VoiceCloneResult {
+  ok: boolean
+  /** 复刻出来的 speaker_id（成功后可直接当 volcVoice 用） */
+  speakerId?: string
+  /** 服务端状态码：2 Success / 4 Active 都能合成；1 训练中；3 失败 */
+  status?: number
+  /** 剩余训练次数（服务端有返回时） */
+  availableTrainingTimes?: number
+  /** 试听音频地址（服务端返回时，1 小时有效） */
+  demoAudio?: string
+  /** 人话错误提示 */
+  error?: string
+}
+
+export interface VoiceCloneTrainOptions {
+  apiKey: string
+  /** 音频文件的 base64（不含 data: 前缀） */
+  audioBase64: string
+  /** 音频格式，pcm/m4a 必传；wav/mp3/ogg/aac 可选 */
+  audioFormat?: string
+  mode: VoiceCloneMode
+  /** 预付费：控制台买的 S_ 开头音色 ID；后付费：自定义的音色代号 */
+  speakerId: string
+  /** 可选：让服务对比音频和这段文本，差异过大会报 WER 错误 */
+  text?: string
+  /** 可选试听文本，4~300 字 */
+  demoText?: string
+  language?: number
+}
+
+/** 抓取商品链接时的参数；AI 配置复用 AI 回复那一套 */
+export interface ProductScrapeOptions {
+  url: string
+  provider: string
+  model: string
+  apiKey: string
+  customBaseURL?: string
+  /** 已登录平台的 storageState（JSON 字符串），抓需要登录的商品页时用 */
+  storageState?: string
 }
 
 export interface IpcChannels {
@@ -107,6 +190,30 @@ export interface IpcChannels {
     comment: LiveMessage
     accountId: string
   }) => void
+
+  // TTS 语音播报：返回 base64 数据 URL，播放交给渲染层
+  [IPC_CHANNELS.tasks.tts.speak]: (options: TtsSpeakOptions) => string
+  [IPC_CHANNELS.tasks.tts.preview]: (options: TtsSpeakOptions) => string
+  /** 注册全局静音/暂停快捷键，返回是否全部注册成功 */
+  [IPC_CHANNELS.tasks.tts.registerShortcuts]: () => boolean
+  /** 主进程快捷键被按下时推送给渲染层 */
+  [IPC_CHANNELS.tasks.tts.shortcutTriggered]: (action: 'toggleMute' | 'pause30') => void
+  /** 下载虚拟声卡安装包；已存在且体积对得上就直接复用并打开 */
+  [IPC_CHANNELS.tasks.tts.downloadDriver]: (id: VirtualAudioDriverId) => VirtualAudioDriverResult
+  [IPC_CHANNELS.tasks.tts.cancelDriverDownload]: (id: VirtualAudioDriverId) => void
+  [IPC_CHANNELS.tasks.tts.revealDriverFile]: (id: VirtualAudioDriverId) => void
+  /** 主进程推送：下载进度 */
+  [IPC_CHANNELS.tasks.tts.driverDownloadProgress]: (info: VirtualAudioDriverProgress) => void
+  /** 主进程推送：下载结束 */
+  [IPC_CHANNELS.tasks.tts.driverDownloadDone]: (result: VirtualAudioDriverResult) => void
+  /** 上传音频训练复刻音色 */
+  [IPC_CHANNELS.tasks.tts.cloneVoice]: (options: VoiceCloneTrainOptions) => VoiceCloneResult
+  /** 查询复刻音色状态 */
+  [IPC_CHANNELS.tasks.tts.queryClonedVoice]: (params: {
+    apiKey: string
+    speakerId: string
+    mode: VoiceCloneMode
+  }) => VoiceCloneResult
 
   // AIChat
   [IPC_CHANNELS.tasks.aiChat.normalChat]: (params: {
@@ -265,11 +372,37 @@ export interface IpcChannels {
   [IPC_CHANNELS.configTransfer.exportFile]: (payload: unknown) => string | null
   [IPC_CHANNELS.configTransfer.importFile]: () => unknown
 
+  // 商品库
+  /** 上传尺码表图片，返回可追加到商品规格的条目 */
+  [IPC_CHANNELS.products.recognizeSizeChart]: (options: {
+    imageBase64: string
+    provider: string
+    model: string
+    apiKey: string
+    customBaseURL?: string
+  }) => { ok: boolean; specs?: string[]; error?: string }
+  [IPC_CHANNELS.products.scrape]: (options: ProductScrapeOptions) => {
+    ok: boolean
+    url: string
+    title?: string
+    price?: string
+    specs?: string[]
+    note?: string
+    rawText?: string
+    error?: string
+  }
+  [IPC_CHANNELS.products.getLibrary]: () => ProductLibrary
+  [IPC_CHANNELS.products.saveLibrary]: (library: ProductLibrary) => ProductLibrary
+  [IPC_CHANNELS.products.add]: (product: ProductInfo) => ProductLibrary
+  [IPC_CHANNELS.products.remove]: (id: string) => ProductLibrary
+
   // Log
   [IPC_CHANNELS.log]: (message: LogMessage) => void
 }
 
 export interface ElectronAPI {
+  /** 当前平台（'darwin' | 'win32' …）。渲染层据此决定显示 Mac 还是 Windows 的虚拟声卡 */
+  platform: NodeJS.Platform
   ipcRenderer: {
     invoke: <Channel extends keyof IpcChannels>(
       channel: Channel,

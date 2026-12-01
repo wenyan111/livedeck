@@ -1,9 +1,11 @@
+import type { ClonedVoice, VoiceCloneMode } from 'shared/voiceClone'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { EVENTS, eventEmitter } from '@/utils/events'
 import type { StringFilterConfig } from '@/utils/filter'
 import { mergeWithoutArray } from '@/utils/misc'
+import type { PronunciationRule } from '@/utils/speechText'
 import { useAccounts } from './useAccounts'
 import type { EventMessageType } from './useAutoReply'
 
@@ -47,6 +49,44 @@ interface AutoReplyBaseConfig {
      */
     mentionReply: {
       enable: boolean
+    }
+    /**
+     * AI 回复语音播报。只念回复内容（不是弹幕），默认走系统输出，
+     * 也可以指定虚拟声卡，让推流软件当麦克风收进去（观众就能听到）。
+     */
+    tts: {
+      enable: boolean
+      /** 引擎：edge 免费（默认，播音腔）/ volc 豆包 TTS 3.0（真人感，需 API Key） */
+      engine: 'edge' | 'volc'
+      /** 火山引擎【语音控制台】的 API Key（不是方舟 ark- Key） */
+      volcApiKey: string
+      /** 豆包 TTS 3.0 音色 voice_type */
+      volcVoice: string
+      /** 情绪前缀，如 [开心]、[温柔]；3.0 映射为官方英文标签写在正文，2.0 放 context_texts */
+      volcEmotion: string
+      /** 声音复刻模式：预付费买 S_ 槽位 / 后付费自定义音色代号 */
+      cloneMode: VoiceCloneMode
+      /** 已复刻好的音色（speaker_id 可直接当 volcVoice 用） */
+      voiceClones: ClonedVoice[]
+      /** Edge TTS 音色短名，见 CHINESE_VOICES */
+      voice: string
+      /** 语速，如 '+10%' / '-20%' */
+      rate: string
+      /** 音量，如 '+0%' */
+      volume: string
+      /**
+       * 播报输出到哪块声卡（'' = 系统默认）。
+       * 选 BlackHole / VB-CABLE 这类虚拟声卡，推流软件把同一块选成麦克风，观众就能听到。
+       * deviceId 是本机才有的一长串哈希，换机器/重装驱动会变，所以同时记名称用于找回。
+       */
+      outputDeviceId: string
+      outputDeviceLabel: string
+      /** 读音替换：商品名/品牌名/数字口径，念之前按字面量替换 */
+      pronunciations: PronunciationRule[]
+      /** 试听框的内容（记住上次输入，随配置迁移） */
+      previewText: string
+      /** 静音时是否跳过播报（快捷键切换，不写回配置） */
+      muted?: boolean
     }
   }
   blockList: string[]
@@ -113,6 +153,22 @@ export const createDefaultConfig = (): AutoReplyConfig => {
       },
       mentionReply: {
         enable: false,
+      },
+      tts: {
+        enable: false,
+        engine: 'edge',
+        volcApiKey: '',
+        volcVoice: 'multi_female_huoliyingxiao_nv_v3_uranus_bigtts',
+        volcEmotion: '[开心]',
+        cloneMode: 'postpaid',
+        voiceClones: [],
+        voice: 'zh-CN-XiaoxiaoNeural',
+        rate: '+0%',
+        volume: '+0%',
+        outputDeviceId: '',
+        outputDeviceLabel: '',
+        pronunciations: [],
+        previewText: '欢迎来到直播间，这款现在有活动，喜欢的家人赶紧拍。',
       },
     },
     room_enter: {
@@ -228,6 +284,9 @@ export const useAutoReplyConfig = () => {
     },
     updateMentionReplyEnabled: (enable: boolean) => {
       store.updateConfig(currentAccountId, { comment: { mentionReply: { enable } } })
+    },
+    updateTTSConfig: (settings: DeepPartial<AutoReplyConfig['comment']['tts']>) => {
+      store.updateConfig(currentAccountId, { comment: { tts: settings } })
     },
     updateGeneralSettings: (
       settings: DeepPartial<Pick<AutoReplyConfig, 'entry' | 'hideUsername'>>,

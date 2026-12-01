@@ -52,6 +52,26 @@ export const IPC_CHANNELS = {
       replyGenerated: 'tasks:autoReply:replyGenerated',
       sendReply: 'tasks:autoReply:sendReply',
     },
+    // 语音播报（AI 回复转语音）
+    tts: {
+      speak: 'tasks:tts:speak',
+      preview: 'tasks:tts:preview',
+      registerShortcuts: 'tasks:tts:registerShortcuts',
+      shortcutTriggered: 'tasks:tts:shortcutTriggered',
+      /** 下载虚拟声卡安装包（BlackHole / VB-CABLE）到「下载」目录，完成后弹出安装器 */
+      downloadDriver: 'tasks:tts:downloadDriver',
+      cancelDriverDownload: 'tasks:tts:cancelDriverDownload',
+      /** 已经下过的话，重新在访达/资源管理器里定位到那个文件 */
+      revealDriverFile: 'tasks:tts:revealDriverFile',
+      /** 主进程推送：下载进度 */
+      driverDownloadProgress: 'tasks:tts:driverDownloadProgress',
+      /** 主进程推送：下载结束（成功或失败） */
+      driverDownloadDone: 'tasks:tts:driverDownloadDone',
+      /** 声音复刻：选一段音频上传训练，得到一个可当音色用的 speaker_id */
+      cloneVoice: 'tasks:tts:cloneVoice',
+      /** 查询复刻音色训练状态（2/4 = 可用） */
+      queryClonedVoice: 'tasks:tts:queryClonedVoice',
+    },
     // 视频号上墙
     pinComment: 'tasks:pinComment',
     // 一键发红包
@@ -131,6 +151,16 @@ export const IPC_CHANNELS = {
   configTransfer: {
     exportFile: 'configTransfer:exportFile',
     importFile: 'configTransfer:importFile',
+  },
+  // 商品库：贴商品链接自动抓取信息，供 AI 回复引用
+  products: {
+    scrape: 'products:scrape',
+    /** 上传尺码表图片，AI 识别成规格条目 */
+    recognizeSizeChart: 'products:recognizeSizeChart',
+    getLibrary: 'products:getLibrary',
+    saveLibrary: 'products:saveLibrary',
+    add: 'products:add',
+    remove: 'products:remove',
   },
   log: 'log',
   app: {

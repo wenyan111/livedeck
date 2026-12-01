@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { useAccounts } from '@/hooks/useAccounts'
 import { type MessageOf, useAutoReply } from '@/hooks/useAutoReply'
+import { speakReply } from '@/utils/ttsPlayer'
 
 export default function PreviewList({
   setHighLight,
@@ -22,6 +23,7 @@ export default function PreviewList({
         replyContent,
       )
       // removeReply(commentId)
+      speakReply(replyContent, currentAccountId)
     } catch (error) {
       console.error('发送回复失败:', error)
     }

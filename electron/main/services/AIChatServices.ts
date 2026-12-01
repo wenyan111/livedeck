@@ -175,6 +175,35 @@ export class AIChatService {
     }
   }
 
+  /**
+   * 带图片的多模态调用。商品抓取用：详情页很多规格写在图片里，纯文本会漏。
+   * 和 VisionRecognizer 一样用 image_url dataURL，不需要额外权限或上传。
+   */
+  public async chatWithImage(system: string, userText: string, imageBase64: string, model: string) {
+    const params: ChatCompletionCreateParamsNonStreaming = {
+      model,
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: userText },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/jpeg;base64,${imageBase64}`,
+                detail: 'high',
+              },
+            },
+          ],
+        },
+      ],
+      stream: false,
+    }
+    const response = await this.openai.chat.completions.create(params)
+    return response.choices[0].message.content ?? ''
+  }
+
   public async chat(messages: ChatMessage[], model: string) {
     try {
       this.logger.debug('非流式 chat 请求', { model })
