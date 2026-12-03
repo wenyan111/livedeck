@@ -121,8 +121,10 @@ export function GoodsConfigPanel() {
         currentAccountId,
       )
       setLibrary(next)
-      // 默认把「几号链接」预填成下一个可用编号，连续录入时不用每次手打
-      setLinkNo(current => current || String(nextLinkNo(next.products)))
+      // 「几号链接」预填成这个账号的下一个可用编号。
+      // 必须**无条件**覆盖：A 店有 1~5 号，切到空的 B 店时要变回 1，
+      // 否则 B 店第一个商品会被存成 5 号，两个店的编号就错位了。
+      setLinkNo(String(nextLinkNo(next.products)))
     } catch (error) {
       setMessage(`读取商品库失败：${(error as Error).message}`)
     }
