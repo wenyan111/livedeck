@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.2
+
+[compare changes](https://github.com/wenyan111/livedeck/compare/v1.4.1...v1.4.2)
+
+### 🐞 切账号后「几号链接」重新从本账号编号算
+
+- 原来预填只在输入框为空时生效：A 店已经排到 5 号，切到空的 B 店时框里还留着 5，B 店第一个商品就会被存成 5 号链接，两个店的编号错位。
+- 现在每次读到某个账号的商品库，都会把它预填成该账号的下一个可用编号。
+
 ## v1.4.1
 
 [compare changes](https://github.com/wenyan111/livedeck/compare/v1.4.0...v1.4.1)
