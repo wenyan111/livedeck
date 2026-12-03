@@ -33,6 +33,43 @@ export interface ProductLibrary {
 
 export const EMPTY_PRODUCT_LIBRARY: ProductLibrary = { products: [] }
 
+/** 商品库存档格式版本。v1 = 整个软件共用一份；v2 = 按账号分片 */
+export const PRODUCT_LIBRARY_STORE_VERSION = 2
+
+/** 磁盘上的商品库结构：一个账号一份，互不影响 */
+export interface ProductLibraryStore {
+  version: number
+  libraries: Record<string, ProductLibrary>
+}
+
+/** 账号 id 兜底：理论上不会为空，但真为空时别把数据写到 undefined 上 */
+export function normalizeAccountKey(accountId: string | undefined | null): string {
+  const key = (accountId ?? '').trim()
+  return key || 'default'
+}
+
+/** 兼容脏数据：只保留对象结构里的账号分片，缺字段补空库 */
+export function normalizeProductLibraryStore(input: unknown): ProductLibraryStore {
+  const raw = (input ?? {}) as Partial<ProductLibraryStore>
+  const libraries: Record<string, ProductLibrary> = {}
+  if (raw.libraries && typeof raw.libraries === 'object') {
+    for (const [key, value] of Object.entries(raw.libraries)) {
+      const accountKey = normalizeAccountKey(key)
+      libraries[accountKey] = normalizeProductLibrary(value as Partial<ProductLibrary>)
+    }
+  }
+  return { version: PRODUCT_LIBRARY_STORE_VERSION, libraries }
+}
+
+/**
+ * 判断是不是 v1 的旧存档（顶层直接 `{ products: [...] }`）。
+ * v1 没有账号概念，升级后要把它认领给某个账号，不能静默丢掉用户抓过的商品。
+ */
+export function isLegacyProductLibrary(input: unknown): boolean {
+  const raw = (input ?? {}) as Record<string, unknown>
+  return Array.isArray(raw.products) && !raw.libraries
+}
+
 /**
  * 把「1」「1号」「#1」这类输入统一成正整数。
  * 用户手填的字段，脏数据很常见（输入框里可能有「3号链接」整句话），这里只认第一个数字。

@@ -391,10 +391,14 @@ export interface IpcChannels {
     rawText?: string
     error?: string
   }
-  [IPC_CHANNELS.products.getLibrary]: () => ProductLibrary
-  [IPC_CHANNELS.products.saveLibrary]: (library: ProductLibrary) => ProductLibrary
-  [IPC_CHANNELS.products.add]: (product: ProductInfo) => ProductLibrary
-  [IPC_CHANNELS.products.remove]: (id: string) => ProductLibrary
+  // 商品库按账号隔离，所有读写都带 accountId
+  [IPC_CHANNELS.products.getLibrary]: (accountId: string) => ProductLibrary
+  [IPC_CHANNELS.products.saveLibrary]: (
+    accountId: string,
+    library: ProductLibrary,
+  ) => ProductLibrary
+  [IPC_CHANNELS.products.add]: (accountId: string, product: ProductInfo) => ProductLibrary
+  [IPC_CHANNELS.products.remove]: (accountId: string, id: string) => ProductLibrary
 
   // Log
   [IPC_CHANNELS.log]: (message: LogMessage) => void

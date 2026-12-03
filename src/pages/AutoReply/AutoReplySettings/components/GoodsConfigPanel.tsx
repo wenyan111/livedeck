@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { useAccounts } from '@/hooks/useAccounts'
 import { useAIProvider } from '@/hooks/useAIProvider'
 import { useChromeConfigStore } from '@/hooks/useChromeConfig'
 import { cn } from '@/lib/utils'
@@ -93,6 +94,8 @@ export function GoodsConfigPanel() {
   const apiKey = aiStore.apiKeys[provider] ?? ''
   const customBaseURL = aiStore.customBaseURL
   const chromeContexts = useChromeConfigStore(state => state.contexts)
+  // 商品库按账号隔离：所有读写都带这个 id，切账号就换一份库
+  const currentAccountId = useAccounts(state => state.currentAccountId)
 
   const [library, setLibrary] = useState<ProductLibrary>(EMPTY_PRODUCT_LIBRARY)
   const [url, setUrl] = useState('')
@@ -113,17 +116,29 @@ export function GoodsConfigPanel() {
 
   const loadLibrary = useCallback(async () => {
     try {
-      const next = await window.ipcRenderer.invoke(IPC_CHANNELS.products.getLibrary)
+      const next = await window.ipcRenderer.invoke(
+        IPC_CHANNELS.products.getLibrary,
+        currentAccountId,
+      )
       setLibrary(next)
       // 默认把「几号链接」预填成下一个可用编号，连续录入时不用每次手打
       setLinkNo(current => current || String(nextLinkNo(next.products)))
     } catch (error) {
       setMessage(`读取商品库失败：${(error as Error).message}`)
     }
-  }, [])
+  }, [currentAccountId])
   useEffect(() => {
     void loadLibrary()
   }, [loadLibrary])
+
+  // 切账号时把没保存的草稿丢掉：A 店抓了一半的商品不能留到 B 店去点保存
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 这里的依赖是「切换」这个事件本身，不是读它的值
+  useEffect(() => {
+    setDraft(null)
+    setUrl('')
+    setChartPreview('')
+    setMessage('')
+  }, [currentAccountId])
 
   const handleScrape = async () => {
     if (!url.trim()) {
@@ -276,7 +291,11 @@ export function GoodsConfigPanel() {
       enabled: true,
     }
     try {
-      const nextLibrary = await window.ipcRenderer.invoke(IPC_CHANNELS.products.add, product)
+      const nextLibrary = await window.ipcRenderer.invoke(
+        IPC_CHANNELS.products.add,
+        currentAccountId,
+        product,
+      )
       setLibrary(nextLibrary)
       setDraft(null)
       setUrl('')
@@ -300,7 +319,7 @@ export function GoodsConfigPanel() {
     }
     setLibrary(next)
     try {
-      await window.ipcRenderer.invoke(IPC_CHANNELS.products.saveLibrary, next)
+      await window.ipcRenderer.invoke(IPC_CHANNELS.products.saveLibrary, currentAccountId, next)
     } catch (error) {
       setMessage(`保存失败：${(error as Error).message}`)
       void loadLibrary()
@@ -309,7 +328,9 @@ export function GoodsConfigPanel() {
 
   const removeProduct = async (id: string) => {
     try {
-      setLibrary(await window.ipcRenderer.invoke(IPC_CHANNELS.products.remove, id))
+      setLibrary(
+        await window.ipcRenderer.invoke(IPC_CHANNELS.products.remove, currentAccountId, id),
+      )
     } catch (error) {
       setMessage(`删除失败：${(error as Error).message}`)
     }

@@ -635,10 +635,12 @@ const handleAIReply = async (
 
   // 商品资料是**外接**在配置词旁边的：配置词只放回复规则，商品库单独读一份拼进去。
   // 12-01 用户明确：不要把商品信息写进配置词输入框（那样等于污染用户的规则文本）。
+  // 12-03 起商品库按账号隔离，这里必须用**当前这条评论所属账号**的库，否则 A 号店铺的
+  // 3 号链接会被 B 号店铺拿去回答。
   // 读失败就当没有，不能因为商品库问题把回复整个卡住。
   let productsPrompt = ''
   try {
-    const library = await window.ipcRenderer.invoke(IPC_CHANNELS.products.getLibrary)
+    const library = await window.ipcRenderer.invoke(IPC_CHANNELS.products.getLibrary, accountId)
     productsPrompt = formatProductsForPrompt(library)
   } catch {
     // 商品库不可用时退回原来的提示词
