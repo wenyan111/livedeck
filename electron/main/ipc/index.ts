@@ -11,6 +11,7 @@ import { setupDouyinDashboardIpcHandlers } from './douyinDashboard'
 import { setupPinCommentIpcHandler } from './pinComment'
 import { setupProductIpcHandlers } from './products'
 import { setupRedPacketIpcHandlers } from './redPacket'
+import { setupSeckillIpcHandlers } from './seckill'
 import { setupTtsIpcHandlers } from './tts'
 import { setupUpdateIpcHandlers } from './update'
 
@@ -29,3 +30,4 @@ setupDataEntryIpcHandlers()
 setupConfigTransferIpcHandlers()
 setupTtsIpcHandlers()
 setupProductIpcHandlers()
+setupSeckillIpcHandlers()

@@ -400,6 +400,22 @@ export interface IpcChannels {
   [IPC_CHANNELS.products.add]: (accountId: string, product: ProductInfo) => ProductLibrary
   [IPC_CHANNELS.products.remove]: (accountId: string, id: string) => ProductLibrary
 
+  // 小红书秒杀
+  /** 打开千帆秒杀创建页（有头窗口），提交时把持续时长改写成指定天数 */
+  [IPC_CHANNELS.seckill.openCreate]: (options: {
+    accountId: string
+    storageState: string
+    durationDays: number
+  }) => Promise<{ ok: boolean; message?: string; error?: string }>
+  /** 关闭秒杀窗口 */
+  [IPC_CHANNELS.seckill.close]: () => Promise<void>
+  /** 查询窗口状态与最近一次改写结果 */
+  [IPC_CHANNELS.seckill.getState]: () => Promise<{
+    open: boolean
+    durationDays: number
+    lastResult: string
+  }>
+
   // Log
   [IPC_CHANNELS.log]: (message: LogMessage) => void
 }

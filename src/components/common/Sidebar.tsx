@@ -11,6 +11,7 @@ import {
   Rocket,
   Settings,
   Sparkles,
+  Timer,
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
@@ -155,6 +156,14 @@ export default function Sidebar() {
       group: '自动化',
       icon: <Gift className="h-[18px] w-[18px]" />,
       platform: ['douyin', 'buyin'],
+    },
+    {
+      id: '/xiaohongshu-seckill',
+      name: '小红书秒杀',
+      group: '自动化',
+      icon: <Timer className="h-[18px] w-[18px]" />,
+      // 只对小红书系账号显示（千帆 / 蒲公英 / RedLive）
+      platform: ['xiaohongshu', 'pgy', 'redlive'],
     },
     {
       id: '/ai-chat',

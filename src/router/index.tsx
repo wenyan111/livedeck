@@ -16,6 +16,7 @@ import LiveControlManage from '@/pages/LiveControlManage'
 import OpenPriceScript from '@/pages/OpenPriceScript'
 import RedPacket from '@/pages/RedPacket'
 import Settings from '@/pages/SettingsPage'
+import XhsSeckill from '@/pages/XhsSeckill'
 import App from '../App'
 
 export const router = createHashRouter([
@@ -75,6 +76,10 @@ export const router = createHashRouter([
       {
         path: '/red-packet',
         element: <RedPacket />,
+      },
+      {
+        path: '/xiaohongshu-seckill',
+        element: <XhsSeckill />,
       },
       {
         path: '/data-entry',

@@ -162,6 +162,12 @@ export const IPC_CHANNELS = {
     add: 'products:add',
     remove: 'products:remove',
   },
+  // 小红书秒杀：打开千帆创建页，用户自己填商品价格，提交时自动改写持续时长
+  seckill: {
+    openCreate: 'seckill:openCreate',
+    close: 'seckill:close',
+    getState: 'seckill:getState',
+  },
   log: 'log',
   app: {
     openLogFolder: 'app:openLogFolder',
