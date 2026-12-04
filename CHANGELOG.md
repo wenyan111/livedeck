@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.4
+
+[compare changes](https://github.com/wenyan111/livedeck/compare/v1.4.3...v1.4.4)
+
+### 🐞 修复「小红书秒杀」窗口一直卡在加载动画
+
+- 点「打开千帆秒杀创建页」后，窗口里只看到小红书 logo 一直转圈，表单出不来。原因是浏览器会话挂了 `stealth` 反检测插件，千帆的微前端子应用有 JS 文件加载失败（`single-spa-promotionark died in status BOOTSTRAPPING: Loading chunk failed`），整个页面起不来。
+- 现在秒杀窗口改用独立的原生浏览器会话（系统 Chrome + 必要的反自动化参数），不再走带 stealth 的公共会话；同时保留焦点模拟和「30 秒未渲染自动刷新一次」的兜底。
+- 提交时改写持续时长的逻辑不变，默认 200 天。
+
 ## v1.4.3
 
 [compare changes](https://github.com/wenyan111/livedeck/compare/v1.4.2...v1.4.3)

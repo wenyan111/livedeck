@@ -14,12 +14,11 @@
  * 注意：提交响应可能是 500 workflow timeout，但长任务在后台仍会成功，
  * 不能只看响应码，要以千帆活动列表为准。
  */
+import type { Browser, BrowserContext, Page } from 'playwright'
+import { chromium } from 'playwright'
 import { createLogger } from '#/logger'
-import {
-  type BrowserSession,
-  browserManager,
-  type StorageState,
-} from '#/managers/BrowserSessionManager'
+import type { StorageState } from '#/managers/BrowserSessionManager'
+import { findChromium } from '#/utils/checkChrome'
 
 const logger = createLogger('小红书秒杀')
 
@@ -37,8 +36,14 @@ interface OpenOptions {
   durationDays: number
 }
 
+interface SeckillSession {
+  browser: Browser
+  context: BrowserContext
+  page: Page
+}
+
 class XhsSeckillService {
-  private session: BrowserSession | null = null
+  private session: SeckillSession | null = null
   private durationDays = 200
   private lastResult = ''
   /** 防止重复点「打开」时开出多个窗口 */
@@ -76,11 +81,31 @@ class XhsSeckillService {
       }
 
       const seconds = days * 24 * 3600
-      const session = await browserManager.createSession(false, storageState, {
-        // 秒杀页不需要 hover 唤出按钮，关掉焦点模拟更接近真人
-        focusEmulation: false,
+
+      // ⚠️ 这里**不能**用 browserManager：它全局挂了 stealth 反检测插件。
+      // 实测（2026-12-04）stealth 会让千帆的微前端 chunk 请求失败：
+      //   application 'single-spa-promotionark' died in status BOOTSTRAPPING:
+      //   Loading chunk 1014 failed. (missing: fe-static.xhscdn.com/...)
+      // 页面就一直停在加载动画。原生 Playwright + 系统 Chrome 不带 stealth 可以正常渲染。
+      const executablePath = await findChromium()
+      const browser = await chromium.launch({
+        headless: false,
+        executablePath,
+        args: ['--disable-blink-features=AutomationControlled'],
       })
+      const context = await browser.newContext({ viewport: null, storageState })
+      const page = await context.newPage()
+      const session: SeckillSession = { browser, context, page }
       this.session = session
+
+      // 让页面认为自己始终可见、被聚焦，避免 SPA 在后台暂停
+      try {
+        const cdp = await context.newCDPSession(page)
+        await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {})
+        await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})
+      } catch {
+        // 拿不到 CDP 就算了，不影响主流程
+      }
       this.durationDays = days
       this.lastResult = ''
 
@@ -126,8 +151,37 @@ class XhsSeckillService {
         }
       })
 
+      // 把窗口拉到最前面，避免被 LiveDeck 主窗口遮挡
+      await session.page.bringToFront().catch(() => undefined)
+
       await session.page.goto(CREATE_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 })
       logger.info(`已打开千帆秒杀创建页，提交时自动改为 ${days} 天`)
+
+      // 不阻塞返回：页面是微前端，渲染还要几秒。后台盯一下，失败就刷新重试一次，
+      // 但不要把「打开窗口」这个动作卡在这里。
+      void (async () => {
+        const rendered = () =>
+          session.page
+            .waitForFunction(() => /直播间秒杀|活动名称|持续时长/.test(document.body.innerText), {
+              timeout: 30_000,
+            })
+            .then(() => true)
+            .catch(() => false)
+
+        if (await rendered()) {
+          logger.info('秒杀创建页已渲染完成')
+          return
+        }
+        logger.warn('秒杀创建页 30 秒内未渲染，刷新重试')
+        await session.page
+          .reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+          .catch(() => undefined)
+        if (await rendered()) {
+          logger.info('刷新后秒杀创建页渲染完成')
+        } else {
+          logger.warn('刷新后仍未渲染，可能是网络或风控问题')
+        }
+      })()
 
       return {
         ok: true,
